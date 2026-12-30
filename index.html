@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kitaplığım</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#1f5c4a">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,700&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+/* Düzen: tek sütun telefon uygulaması, altta üç sekme, detay tam ekran */
+:root{--bg:#eef1ef;--card:#fbfcfb;--fg:#17241f;--muted:#5b6b64;--line:#d3dbd7;--accent:#1f5c4a;--on-accent:#fff;--stamp:#a93b4f;--star:#b7791f;
+--serif:'Literata',Georgia,serif;--sans:'Source Sans 3',system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101815;--card:#18231f;--fg:#e4ece8;--muted:#98a9a1;--line:#2b3a34;--accent:#7cc4aa;--on-accent:#0c1a15;--stamp:#ef8a9c;--star:#e8b04b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101815;--card:#18231f;--fg:#e4ece8;--muted:#98a9a1;--line:#2b3a34;--accent:#7cc4aa;--on-accent:#0c1a15;--stamp:#ef8a9c;--star:#e8b04b;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.45 var(--sans)}
+.wrap{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 96px}
+h1,h2,h3{font-family:var(--serif);margin:0;text-wrap:balance}
+h1{font-size:28px}h2{font-size:22px}h3{font-size:17px;margin:24px 0 8px}
+.sub{color:var(--muted);margin:2px 0 14px}
+input,select,textarea{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:100%;min-width:0}
+textarea{min-height:90px;resize:vertical}
+label{display:block;font-size:14px;color:var(--muted);margin-top:10px}
+button,.btn{font:600 15px var(--sans);border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;padding:10px 14px;cursor:pointer;text-decoration:none;display:inline-block;text-align:center}
+.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.danger{color:var(--stamp)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{min-width:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.two>*{min-width:0}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 14px}
+.book{display:flex;width:100%;text-align:left;padding:0;margin-bottom:8px;overflow:hidden;font-weight:400}
+.spine{width:10px;flex:none}
+.book .in{padding:10px 12px;min-width:0;flex:1;overflow-wrap:anywhere}
+.book b{font:700 16px var(--serif);display:block}
+.meta{color:var(--muted);font-size:14px}
+.stars{color:var(--star);letter-spacing:1px}
+.stamp{display:inline-block;color:var(--stamp);border:1.5px solid var(--stamp);border-radius:4px;padding:0 6px;font-size:13px;font-weight:700;margin-top:4px}
+.empty{border:1.5px dashed var(--line);border-radius:12px;padding:28px 18px;text-align:center;color:var(--muted)}
+.empty .row{justify-content:center;margin-top:14px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px;overflow-wrap:anywhere;white-space:pre-wrap}
+.item .row{margin-top:6px;white-space:normal}.item button{padding:5px 10px;font-size:14px}
+.rate button{border:0;background:none;font-size:32px;padding:0 3px;color:var(--star)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));z-index:5}
+nav button{flex:1;border:0;background:none;color:var(--muted)}
+nav button[aria-current="true"]{color:var(--accent);box-shadow:inset 0 3px 0 var(--accent)}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 14px;border-radius:8px;z-index:9;max-width:600px;margin:0 auto}
+.thumb{width:48px;height:70px;object-fit:cover;border-radius:4px;flex:none;align-self:center;margin-left:10px;background:var(--line)}
+.cover{display:block;width:140px;max-height:210px;object-fit:contain;margin:0 0 10px;border-radius:6px}
+.tbl{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:8px}
+table{width:100%;border-collapse:collapse}th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:13px;color:var(--muted)}td .thumb{margin:0;display:block;width:40px;height:58px}td button{border:0;background:none;padding:0;text-align:left}
+.warn{border:1px solid var(--stamp);color:var(--stamp);border-radius:8px;padding:8px 12px;margin-bottom:12px}
+body{margin:0;min-height:100vh}[hidden]{display:none!important}img{max-width:100%}
+</style></head><body>
+
+<div class="wrap">
+  <div id="warn" class="warn" hidden></div>
+  <main id="view"><p class="sub">Kitaplığın açılıyor…</p></main>
+</div>
+<nav id="nav">
+  <button data-tab="books" aria-current="true">Kitaplar</button>
+  <button data-tab="report">Rapor</button>
+  <button data-tab="loans">Ödünç</button>
+  <button data-tab="excel">Excel / Yedek</button>
+</nav>
+<div id="toast" role="status" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const trDate=s=>s?s.split("-").reverse().join("."):"";
+const isUrl=u=>/^https?:\/\/\S+$/i.test(u||"");
+const lower=s=>String(s||"").toLocaleLowerCase("tr");
+const STATUS=["Okunacak","Okunuyor","Okundu","Yarım bırakıldı"];
+const FIELDS=[["title","Kitap adı"],["author","Yazar"],["publisher","Yayınevi"],["isbn","ISBN"],["year","Basım yılı"],["category","Kategori"],["shelf","Raf / Konum"],["status","Okuma durumu"],["rating","Puan (1-5)"],["newUrl","Sıfır satış linki"],["usedUrl","2. el satış linki"]];
+
+let books=new Map(), col=null, downloads=null, rsort="rating", loaded=false, saving=true;
+let tab="books", open=null, editing=null, q="", fStatus="", sort="title", armed="", pending=null;
+
+function blank(){return{title:"",author:"",publisher:"",isbn:"",year:"",category:"",shelf:"",status:STATUS[0],rating:0,newUrl:"",usedUrl:"",cover:"",notes:[],loans:[]}}
+const norm=d=>({...blank(),...JSON.parse(JSON.stringify(d||{}))});
+const activeLoan=b=>b.loans.find(l=>!l.returned);
+const stars=n=>n?"★".repeat(n)+"☆".repeat(5-n):"";
+const cover=(b,cls)=>b.cover?`<img class="${cls}" loading="lazy" src="${esc(b.cover)}" alt="${esc(b.title)} kapağı">`:"";
+const hue=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return`hsl(${h} 38% 42%)`};
+
+function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(t._t);t._t=setTimeout(()=>t.hidden=true,3500)}
+function warn(m){const w=$("#warn");w.textContent=m;w.hidden=!m}
+
+/* Saklama: telefondaki IndexedDB */
+let idb;
+const openDb=()=>new Promise((ok,no)=>{const q=indexedDB.open("kitapligim",1);q.onupgradeneeded=()=>q.result.createObjectStore("books");q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+function write(id,data){
+  if(!idb)return Promise.resolve();
+  return new Promise((ok,no)=>{const t=idb.transaction("books","readwrite"),st=t.objectStore("books");data?st.put(data,id):st.delete(id);t.oncomplete=()=>ok();t.onerror=t.onabort=()=>no(t.error)});
+}
+const readAll=()=>new Promise((ok,no)=>{const m=new Map(),q=idb.transaction("books").objectStore("books").openCursor();q.onsuccess=()=>{const c=q.result;if(c){m.set(c.key,norm(c.value));c.continue()}else ok(m)};q.onerror=()=>no(q.error)});
+async function save(id,b,msg){
+  const old=books.get(id);
+  books.set(id,b);render();
+  try{await write(id,b);if(msg)toast(msg)}
+  catch(e){old?books.set(id,old):books.delete(id);render();toast("Kaydedilemedi. Telefonda boş alan olduğundan emin ol.")}
+}
+async function removeBook(id){
+  const old=books.get(id);books.delete(id);open=null;render();
+  try{await write(id,null);toast("Kitap silindi")}catch(e){books.set(id,old);render();toast("Silinemedi, tekrar dene.")}
+}
+
+/* Görünümler */
+function render(){
+  const v=$("#view");
+  document.querySelectorAll("nav button").forEach(n=>n.setAttribute("aria-current",n.dataset.tab===tab));
+  if(!loaded)return;
+  if(editing!==null){if(v.dataset.form!==editing){v.innerHTML=formView();v.dataset.form=editing}return}
+  delete v.dataset.form;
+  const keep={};v.querySelectorAll("input[id],textarea[id]").forEach(e=>{if(e.type!=="file")keep[e.id]=e.value});
+  const focus=document.activeElement?.id, sameBook=v.dataset.book===(open||"");
+  if(open&&!books.has(open))open=null;
+  v.innerHTML=open?detailView(books.get(open)):tab==="books"?booksView():tab==="report"?reportView():tab==="loans"?loansView():excelView();
+  v.dataset.book=open||"";
+  if(sameBook){for(const k in keep){const e=document.getElementById(k);if(e)e.value=keep[k]}if(focus)document.getElementById(focus)?.focus()}
+}
+function booksView(){
+  const lent=[...books.values()].filter(activeLoan).length;
+  return`<h1>Kitaplığım</h1><p class="sub">${books.size} kitap, ${lent} tanesi ödünçte</p>
+  <button class="primary" data-act="new" style="width:100%">Kitap ekle</button>
+  <div class="filters">
+   <input id="q" type="search" placeholder="Ad, yazar, not ara" value="${esc(q)}" style="grid-column:1/-1" aria-label="Ara">
+   <select id="fStatus" aria-label="Durum"><option value="">Tüm durumlar</option>${STATUS.map(s=>`<option ${s===fStatus?"selected":""}>${s}</option>`).join("")}</select>
+   <select id="sort" aria-label="Sıralama">${[["title","Ada göre"],["author","Yazara göre"],["rating","Puana göre"]].map(([k,l])=>`<option value="${k}" ${k===sort?"selected":""}>${l}</option>`).join("")}</select>
+  </div><div id="list">${listHtml()}</div>`;
+}
+function listHtml(){
+  if(!books.size)return`<div class="empty">Kitaplığın henüz boş.<br>İlk kitabını ekle ya da listeni Excel ile topluca yükle.<div class="row"><button data-tab="excel">Excel'den yükle</button></div></div>`;
+  const needle=lower(q);
+  const arr=[...books].filter(([,b])=>(!fStatus||b.status===fStatus)&&(!needle||lower([b.title,b.author,b.isbn,b.category,b.shelf,...b.notes.map(n=>n.text)].join(" ")).includes(needle)))
+    .sort(([,a],[,b])=>sort==="rating"?b.rating-a.rating:String(a[sort]).localeCompare(String(b[sort]),"tr"));
+  if(!arr.length)return`<div class="empty">Aramana uyan kitap yok.</div>`;
+  return arr.map(([id,b])=>{const l=activeLoan(b);return`<button class="book" data-open="${esc(id)}"><span class="spine" style="background:${hue(b.category||b.author||b.title)}"></span>${cover(b,"thumb")}<span class="in"><b>${esc(b.title)}</b><span class="meta">${esc([b.author,b.shelf].filter(Boolean).join(" · "))}</span><br><span class="stars">${stars(b.rating)}</span> <span class="meta">${esc(b.status)}</span>${l?`<br><span class="stamp">${esc(l.to)} · ${trDate(l.date)}</span>`:""}</span></button>`}).join("");
+}
+function detailView(b){
+  const l=activeLoan(b);
+  const search=extra=>"https://www.google.com/search?q="+encodeURIComponent([b.title,b.author,extra].join(" "));
+  const link=(u,label,extra)=>isUrl(u)?`<a class="btn primary" target="_blank" rel="noopener" href="${esc(u)}">${label}</a>`:`<a class="btn" target="_blank" rel="noopener" href="${esc(search(extra))}">${label}: web'de ara</a>`;
+  const del=(act,key,label)=>`<button class="danger" data-act="${act}" data-key="${esc(key)}">${armed===act+key?"Emin misin? Tekrar dokun":label}</button>`;
+  return`<button data-act="back">← Geri</button>
+  <h2 style="margin-top:14px">${esc(b.title)}</h2>
+  <p class="sub">${esc([b.author,b.publisher,b.year].filter(Boolean).join(" · "))}<br>${esc([b.category,b.shelf,b.isbn&&"ISBN "+b.isbn].filter(Boolean).join(" · "))}</p>
+  ${cover(b,"cover")}
+  <div class="row"><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q=${esc(encodeURIComponent([b.title,b.author,b.isbn,"kitap kapağı"].join(" ")))}">Kapak resmini web'de ara</a>${b.cover?del("delCover",open,"Kapağı kaldır"):""}</div>
+  <p><button data-act="findCover">Kapağı internetten bul</button></p>
+  ${true?`<label for="coverFile">${b.cover?"Kapağı değiştir":"Kapak ekle"}: bulduğun resmi indirip seç ya da kitabın fotoğrafını çek</label><input id="coverFile" type="file" accept="image/*">`:`<p class="meta">Bu görünümde resim yüklenemiyor.</p>`}
+  <div class="rate" aria-label="Puan">${[1,2,3,4,5].map(n=>`<button data-act="rate" data-key="${n}" aria-label="${n} yıldız">${n<=b.rating?"★":"☆"}</button>`).join("")}</div>
+  <label for="status">Okuma durumu</label><select id="status">${STATUS.map(s=>`<option ${s===b.status?"selected":""}>${s}</option>`).join("")}</select>
+  <h3>Satış linkleri</h3><div class="row">${link(b.newUrl,"Sıfır","satın al")}${link(b.usedUrl,"2. el","ikinci el")}</div>
+  <h3>Ödünç</h3>
+  ${l?`<div class="item"><span class="stamp">Ödünçte</span><br><b>${esc(l.to)}</b>, ${trDate(l.date)} tarihinde aldı.${l.due?` Beklenen iade: ${trDate(l.due)}`:""}<div class="row"><button class="primary" data-act="return">Geri aldım</button></div></div>`
+  :`<label for="lto">Kime verdin?</label><input id="lto"><div class="two"><div><label for="ldate">Verdiğin tarih</label><input id="ldate" type="date" value="${today()}"></div><div><label for="ldue">İade tarihi (isteğe bağlı)</label><input id="ldue" type="date"></div></div><p><button data-act="lend">Ödünç ver</button></p>`}
+  ${b.loans.filter(x=>x.returned).reverse().map(x=>`<div class="item meta">${esc(x.to)}: ${trDate(x.date)} – ${trDate(x.returned)}<div class="row">${del("delLoan",x.id,"Kaydı sil")}</div></div>`).join("")}
+  <h3>Notlar</h3>
+  <label for="npage">Sayfa (isteğe bağlı)</label><input id="npage" inputmode="numeric">
+  <label for="ntext">Not veya alıntı</label><textarea id="ntext"></textarea><p><button data-act="addNote">Notu kaydet</button></p>
+  ${[...b.notes].reverse().map(n=>`<div class="item"><span class="meta">${n.page?"s. "+esc(n.page)+" · ":""}${trDate(n.date)}</span>\n${esc(n.text)}<div class="row">${del("delNote",n.id,"Notu sil")}</div></div>`).join("")}
+  <div class="row" style="margin-top:28px"><button data-act="edit">Bilgileri düzenle</button>${del("delBook",open,"Kitabı sil")}</div>`;
+}
+function formView(){
+  const b=editing?books.get(editing):blank();
+  return`<form id="form"><h2>${editing?"Kitabı düzenle":"Yeni kitap"}</h2>
+  ${FIELDS.filter(f=>f[0]!=="rating").map(([k,l])=>`<label for="f_${k}">${l}</label>`+(k==="status"?`<select id="f_${k}">${STATUS.map(s=>`<option ${s===b.status?"selected":""}>${s}</option>`).join("")}</select>`:`<input id="f_${k}" value="${esc(b[k])}" ${k==="title"?"required":""} ${k.endsWith("Url")?'type="url" placeholder="https://"':""}>`)).join("")}
+  <p class="row"><button class="primary" type="submit">Kaydet</button><button type="button" data-act="cancel">Vazgeç</button></p></form>`;
+}
+function loansView(){
+  const all=[];books.forEach((b,id)=>b.loans.forEach(l=>all.push({...l,id,title:b.title})));
+  const out=all.filter(l=>!l.returned).sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999"));
+  const back=all.filter(l=>l.returned).sort((a,b)=>b.returned.localeCompare(a.returned));
+  const card=l=>`<button class="book" data-open="${esc(l.id)}"><span class="spine" style="background:var(--${l.returned?"line":"stamp"})"></span><span class="in"><b>${esc(l.title)}</b><span class="meta">${esc(l.to)} · ${trDate(l.date)}${l.returned?" – "+trDate(l.returned):""}</span>${!l.returned&&l.due?`<br><span class="${l.due<today()?"stamp":"meta"}">${l.due<today()?"Gecikti":"İade"}: ${trDate(l.due)}</span>`:""}</span></button>`;
+  return`<h1>Ödünç</h1><p class="sub">${out.length} kitap dışarıda</p>${out.map(card).join("")||`<div class="empty">Ödünçte kitap yok. Bir kitabın sayfasından "Ödünç ver" ile kayıt açabilirsin.</div>`}${back.length?"<h3>Geri gelenler</h3>"+back.map(card).join(""):""}`;
+}
+function reportRows(){
+  return[...books].sort(([,a],[,b])=>(rsort==="rating"?b.rating-a.rating:0)||String(a[rsort==="author"?"author":"title"]).localeCompare(String(b[rsort==="author"?"author":"title"]),"tr"));
+}
+function reportView(){
+  const rated=[...books.values()].filter(b=>b.rating), avg=rated.length?(rated.reduce((t,b)=>t+b.rating,0)/rated.length).toFixed(1).replace(".",","):"-";
+  return`<h1>Puan raporu</h1><p class="sub">${books.size} kitap, ${rated.length} puanlı, ortalama ${avg}</p>
+  ${books.size?`<label for="rsort">Sıralama</label><select id="rsort">${[["rating","Puana göre"],["title","Ada göre"],["author","Yazara göre"]].map(([k,l])=>`<option value="${k}" ${k===rsort?"selected":""}>${l}</option>`).join("")}</select>
+  <p><button data-act="findMissing" style="width:100%">Eksik kapakları internetten bul</button></p>
+  <p><button data-act="report" style="width:100%">Raporu Excel olarak indir</button></p>
+  <div class="tbl"><table><thead><tr><th>Kapak</th><th>Kitap ve yazar</th><th>Puan</th></tr></thead><tbody>${reportRows().map(([id,b])=>`<tr><td>${cover(b,"thumb")}</td><td><button data-open="${esc(id)}"><b>${esc(b.title)}</b><br><span class="meta">${esc(b.author)}</span></button></td><td class="stars" style="white-space:nowrap">${stars(b.rating)||'<span class="meta">Puansız</span>'}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">Rapor için önce kitap ekle.</div>`}`;
+}
+function reportXlsx(){
+  const wb=XLSX.utils.book_new(), ws=XLSX.utils.json_to_sheet(reportRows().map(([,b])=>({"Kitap adı":b.title,Yazar:b.author,Puan:b.rating||""})),{header:["Kitap adı","Yazar","Puan"]});
+  ws["!cols"]=[{wch:40},{wch:28},{wch:8}];XLSX.utils.book_append_sheet(wb,ws,"Rapor");
+  return XLSX.write(wb,{bookType:"xlsx",type:"array"});
+}
+async function setCover(id,file){
+  try{
+    const img=await createImageBitmap(file), k=Math.min(1,500/Math.max(img.width,img.height));
+    const c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
+    if(!books.has(id))return;
+    const b=norm(books.get(id));b.cover=c.toDataURL("image/jpeg",.82);await save(id,b,"Kapak eklendi");
+  }catch(e){toast("Resim yüklenemedi. JPG ya da PNG bir dosya dene.")}
+}
+const getJson=async u=>{try{const r=await fetch(u);return r.ok?await r.json():null}catch(e){return null}};
+const imageOk=u=>new Promise(ok=>{const i=new Image();i.onload=()=>ok(i.naturalWidth>1);i.onerror=()=>ok(false);i.src=u});
+/* Önce ISBN ile (Google Books, sonra Open Library), sonra ad ve yazarla arar */
+async function lookupCover(b){
+  const isbn=b.isbn.replace(/[^0-9Xx]/g,""), e=encodeURIComponent;
+  const google=async q=>{const j=await getJson("https://www.googleapis.com/books/v1/volumes?maxResults=3&q="+q);return(j?.items||[]).map(i=>i.volumeInfo?.imageLinks?.thumbnail?.replace(/^http:/,"https:")).find(Boolean)};
+  const openlib=async q=>{const j=await getJson("https://openlibrary.org/search.json?limit=3&fields=cover_i&"+q);const d=j?.docs?.find(d=>d.cover_i);return d&&`https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg`};
+  const tries=[];
+  if(isbn)tries.push(()=>google("isbn:"+isbn),()=>openlib("isbn="+isbn));
+  tries.push(()=>google(e(`intitle:"${b.title}"`+(b.author?` inauthor:"${b.author}"`:""))),()=>openlib("title="+e(b.title)+(b.author?"&author="+e(b.author):"")));
+  for(const t of tries){const u=await t();if(u&&await imageOk(u))return u}
+  return"";
+}
+async function findCover(id,quiet){
+  const b0=books.get(id);if(!b0)return false;
+  if(!navigator.onLine){if(!quiet)toast("İnternet yok");return false}
+  if(!quiet)toast("Kapak aranıyor…");
+  const u=await lookupCover(b0);
+  if(!u){if(!quiet)toast("Kapak bulunamadı. Fotoğrafını ekleyebilirsin.");return false}
+  if(!books.has(id)||books.get(id).cover!==b0.cover)return false;
+  const b=norm(books.get(id));b.cover=u;await save(id,b,quiet?"":"Kapak bulundu. Yanlışsa kaldırabilirsin.");return true;
+}
+async function findMissing(){
+  const ids=[...books].filter(([,b])=>!b.cover).map(([id])=>id);
+  if(!ids.length){toast("Kapağı eksik kitap yok");return}
+  let n=0;for(let i=0;i<ids.length;i++){toast(`Kapaklar aranıyor: ${i+1} / ${ids.length}`);if(await findCover(ids[i],true))n++}
+  toast(`${n} kapak bulundu, ${ids.length-n} kitap için bulunamadı`);
+}
+/* Tam yedek: kapaklar dahil */
+const backup=()=>JSON.stringify({app:"kitapligim",books:[...books]});
+async function restore(file){
+  try{
+    const j=JSON.parse(await file.text());if(j.app!=="kitapligim")throw 0;
+    let n=0;
+    for(const[id,raw]of j.books){
+      const b=norm(raw);if(!b.title)continue;
+      if(!/^(https:\/\/|data:image\/)/.test(b.cover))b.cover="";
+      await write(String(id),b);books.set(String(id),b);n++;
+    }
+    render();toast(`${n} kitap yedekten yüklendi`);
+  }catch(e){toast("Bu dosya bir Kitaplığım yedeği değil.")}
+}
+function excelView(){
+  return`<h1>Excel</h1><p class="sub">Listeyi indir, Excel'de düzenle, geri yükle.</p>
+  <p><button class="primary" data-act="export" style="width:100%">Excel olarak indir</button></p>
+  <label for="file">Düzenlenmiş Excel dosyasını yükle</label><input id="file" type="file" accept=".xlsx,.xls,.csv">
+  <div id="preview">${previewHtml()}</div>
+  <h3>Tam yedek</h3><p class="meta">Kapaklar dahil her şey. Ayda bir indirip Drive gibi bir yerde sakla.</p>
+  <p><button data-act="backup" style="width:100%">Yedek indir</button></p>
+  <label for="backupFile">Yedekten geri yükle</label><input id="backupFile" type="file" accept=".json,application/json">
+  <h3>Excel kuralları</h3>
+  <div class="item">ID sütununu değiştirme. Uygulama kaydı bununla bulur.
+ID boş olan satır yeni kayıt olur. ISBN aynıysa mevcut kitap güncellenir.
+Kitap silmek için "Sil" sütununa EVET yaz.
+Bir hücreyi boşaltırsan o bilgi de silinir. Sütunu tamamen kaldırırsan o bilgiye dokunulmaz.
+Excel'den satır silmek uygulamadaki kaydı silmez.
+Yüklemeden önce ne değişeceğini görür ve onaylarsın.</div>`;
+}
+
+/* Excel */
+function exportXlsx(){
+  const K=[],N=[],L=[];
+  books.forEach((b,id)=>{
+    const r={ID:id};FIELDS.forEach(([k,l])=>r[l]=k==="rating"?(b.rating||""):b[k]);r.Sil="";K.push(r);
+    b.notes.forEach(n=>N.push({"Not ID":n.id,"Kitap ID":id,"Kitap adı":b.title,Sayfa:n.page,Not:n.text,Tarih:n.date}));
+    b.loans.forEach(l=>L.push({"Ödünç ID":l.id,"Kitap ID":id,"Kitap adı":b.title,Kime:l.to,"Veriliş":l.date,"Beklenen iade":l.due,"İade tarihi":l.returned}));
+  });
+  const wb=XLSX.utils.book_new();
+  const add=(name,rows,head)=>{const ws=XLSX.utils.json_to_sheet(rows,{header:head});ws["!cols"]=head.map(h=>({wch:/ID/.test(h)?16:/link|Not$|Kitap adı/.test(h)?32:16}));XLSX.utils.book_append_sheet(wb,ws,name)};
+  add("Kitaplar",K,["ID",...FIELDS.map(f=>f[1]),"Sil"]);
+  add("Notlar",N,["Not ID","Kitap ID","Kitap adı","Sayfa","Not","Tarih"]);
+  add("Ödünç",L,["Ödünç ID","Kitap ID","Kitap adı","Kime","Veriliş","Beklenen iade","İade tarihi"]);
+  return XLSX.write(wb,{bookType:"xlsx",type:"array"});
+}
+function toDate(v){
+  if(v===""||v==null)return"";
+  let y,m,d,x;
+  if(typeof v==="number"){const p=XLSX.SSF.parse_date_code(v);if(!p)return null;({y,m,d}=p)}
+  else if((x=String(v).trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)))[,y,m,d]=x;
+  else if((x=String(v).trim().match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})$/)))[,d,m,y]=x;
+  else return null;
+  const t=new Date(Date.UTC(y,m-1,d));
+  if(t.getUTCMonth()!==m-1||t.getUTCDate()!==+d)return null;
+  return t.toISOString().slice(0,10);
+}
+const cell=v=>String(v??"").trim();
+function planImport(wb){
+  const sheet=n=>wb.Sheets[n]?XLSX.utils.sheet_to_json(wb.Sheets[n],{defval:""}):[];
+  const main=wb.Sheets["Kitaplar"]?"Kitaplar":wb.SheetNames[0];
+  const next=new Map([...books].map(([k,v])=>[k,norm(v)]));
+  const dels=new Set(), errors=[];
+  const goodId=s=>/^[\w.~:@+-]{1,100}$/.test(s)&&s!=="."&&s!=="..";
+  sheet(main).forEach((r,i)=>{
+    const at=`${main}, satır ${i+2}`;
+    let id=cell(r.ID);
+    if(id&&!goodId(id))return errors.push(`${at}: ID geçersiz`);
+    const isbn=cell(r.ISBN);
+    if(!id&&isbn){id=[...next].find(([,b])=>b.isbn===isbn)?.[0]||""}
+    if(lower(r.Sil).trim()==="evet"){if(books.has(id))dels.add(id);return}
+    const b=next.has(id)?next.get(id):blank();
+    const n={...b};
+    for(const[k,l]of FIELDS){
+      if(!(l in r))continue;
+      let v=cell(r[l]);
+      if(k==="rating"){v=v===""?0:Number(v.replace(",","."));if(!Number.isInteger(v)||v<0||v>5){errors.push(`${at}: puan 1-5 arası tam sayı olmalı`);continue}}
+      if(k==="status"){if(!v)v=STATUS[0];const s=STATUS.find(s=>lower(s)===lower(v));if(!s){errors.push(`${at}: durum "${v}" tanınmadı`);continue}v=s}
+      if(k.endsWith("Url")&&v&&!isUrl(v)){errors.push(`${at}: link http ile başlamalı`);continue}
+      n[k]=v;
+    }
+    if(!n.title)return errors.push(`${at}: kitap adı boş`);
+    next.set(id||uid(),n);
+  });
+  const owner=(r,at)=>{
+    const id=cell(r["Kitap ID"]);
+    if(id)return next.has(id)?id:(errors.push(`${at}: Kitap ID bulunamadı`),null);
+    const hits=[...next].filter(([,b])=>lower(b.title)===lower(cell(r["Kitap adı"])));
+    return hits.length===1?hits[0][0]:(errors.push(`${at}: kitap tek olarak eşleşmedi, Kitap ID yaz`),null);
+  };
+  const child=(name,key,idCol,build)=>sheet(name).forEach((r,i)=>{
+    const at=`${name}, satır ${i+2}`, bid=owner(r,at);
+    if(!bid||dels.has(bid))return;
+    const b=next.get(bid), rid=cell(r[idCol]), pos=rid?b[key].findIndex(x=>x.id===rid):-1;
+    const item=build(r,pos<0?{id:rid||uid()}:{...b[key][pos]},at);
+    if(!item)return;
+    const arr=[...b[key]];
+    if(pos<0){
+      const sig=x=>JSON.stringify({...x,id:0});
+      if(!rid&&arr.some(x=>sig(x)===sig(item)))return;
+      arr.push(item)
+    }else arr[pos]=item;
+    next.set(bid,{...b,[key]:arr});
+  });
+  const dates=(r,o,pairs,at)=>{for(const[k,c]of pairs){if(!(c in r))continue;const d=toDate(r[c]);if(d===null){errors.push(`${at}: ${c} tarihi okunamadı (gg.aa.yyyy)`);return false}o[k]=d}return true};
+  child("Notlar","notes","Not ID",(r,o,at)=>{
+    if("Sayfa"in r)o.page=cell(r.Sayfa);if("Not"in r)o.text=cell(r.Not);
+    if(!o.text)return errors.push(`${at}: not boş`),null;
+    if(!dates(r,o,[["date","Tarih"]],at))return null;
+    return{id:o.id,page:o.page||"",text:o.text,date:o.date||today()};
+  });
+  child("Ödünç","loans","Ödünç ID",(r,o,at)=>{
+    if("Kime"in r)o.to=cell(r.Kime);
+    if(!o.to)return errors.push(`${at}: "Kime" boş`),null;
+    if(!dates(r,o,[["date","Veriliş"],["due","Beklenen iade"],["returned","İade tarihi"]],at))return null;
+    return{id:o.id,to:o.to,date:o.date||today(),due:o.due||"",returned:o.returned||""};
+  });
+  const sig=b=>JSON.stringify(Object.keys(blank()).map(k=>b[k]));
+  const add=[],upd=[];
+  next.forEach((b,id)=>{if(dels.has(id))return;if(!books.has(id))add.push([id,b]);else if(sig(b)!==sig(books.get(id)))upd.push([id,b])});
+  return{add,upd,dels:[...dels],errors};
+}
+function previewHtml(){
+  if(!pending)return"";
+  if(pending.running)return`<div class="item">Kaydediliyor: ${pending.done} / ${pending.total}. Bu ekranı kapatma.</div>`;
+  const{add,upd,dels,errors}=pending;
+  const n=add.length+upd.length+dels.length;
+  return`<div class="item"><b>${add.length} yeni, ${upd.length} güncellenecek, ${dels.length} silinecek</b>${errors.length?`\n<span class="danger">${errors.length} hata (hatalı değerler atlanacak):\n${errors.slice(0,15).map(esc).join("\n")}</span>`:""}<div class="row">${n?`<button class="primary" data-act="apply">Değişiklikleri uygula</button>`:""}<button data-act="discard">Vazgeç</button></div></div>`;
+}
+async function apply(){
+  const p=pending;
+  const jobs=[...p.add,...p.upd,...p.dels.map(id=>[id,null])];
+  Object.assign(p,{running:true,done:0,total:jobs.length});render();
+  let failed=0;
+  for(const[id,b]of jobs){
+    try{await write(id,b);b?books.set(id,b):books.delete(id)}catch(e){failed++}
+    p.done++;const el=$("#preview");if(el)el.innerHTML=previewHtml();
+  }
+  pending=null;render();
+  toast(failed?`${failed} kayıt yazılamadı. Aynı dosyayı tekrar yükleyebilirsin.`:"Toplu değişiklik tamamlandı");
+}
+
+/* Olaylar */
+document.addEventListener("click",async e=>{
+  const t=e.target.closest("[data-tab],[data-open],[data-act]");if(!t||!loaded)return;
+  if(t.dataset.tab){tab=t.dataset.tab;open=null;editing=null;armed="";render();scrollTo(0,0);return}
+  if(t.dataset.open){open=t.dataset.open;armed="";render();scrollTo(0,0);return}
+  const act=t.dataset.act,key=t.dataset.key,b=open?norm(books.get(open)):null;
+  if(act.startsWith("del")&&armed!==act+key){armed=act+key;render();return}
+  armed="";
+  if(act==="new"){editing="";render();scrollTo(0,0)}
+  else if(act==="back"){open=null;render()}
+  else if(act==="cancel"){editing=null;render()}
+  else if(act==="edit"){editing=open;render();scrollTo(0,0)}
+  else if(act==="rate"){b.rating=b.rating===+key?0:+key;save(open,b)}
+  else if(act==="lend"){
+    const to=$("#lto").value.trim();if(!to){toast("Kime verdiğini yaz");return}
+    b.loans.push({id:uid(),to,date:$("#ldate").value||today(),due:$("#ldue").value,returned:""});save(open,b,"Ödünç kaydedildi");
+  }
+  else if(act==="return"){activeLoan(b).returned=today();save(open,b,"Kitap geri alındı")}
+  else if(act==="addNote"){
+    const text=$("#ntext").value.trim();if(!text){toast("Önce notu yaz");return}
+    b.notes.push({id:uid(),page:$("#npage").value.trim(),text,date:today()});
+    $("#ntext").value="";$("#npage").value="";save(open,b,"Not kaydedildi");
+  }
+  else if(act==="delNote"){b.notes=b.notes.filter(n=>n.id!==key);save(open,b)}
+  else if(act==="delLoan"){b.loans=b.loans.filter(n=>n.id!==key);save(open,b)}
+  else if(act==="delBook")removeBook(open);
+  else if(act==="export"){
+    if(!window.XLSX){toast("Excel modülü yüklenemedi");return}
+    if(!downloads){toast("Bu görünümde dosya indirilemiyor. Tarayıcıda açmayı dene.");return}
+    try{await downloads.save({filename:`kitapligim-${today()}.xlsx`,data:exportXlsx()})}
+    catch(err){if(err.code!=="declined")toast("İndirilemedi. Tarayıcıda açıp tekrar dene.")}
+  }
+  else if(act==="report"){
+    if(!window.XLSX||!downloads){toast("Bu görünümde dosya indirilemiyor. Tarayıcıda açmayı dene.");return}
+    try{await downloads.save({filename:`kitap-raporu-${today()}.xlsx`,data:reportXlsx()})}
+    catch(err){if(err.code!=="declined")toast("İndirilemedi. Tarayıcıda açıp tekrar dene.")}
+  }
+  else if(act==="delCover"){b.cover="";save(open,b,"Kapak kaldırıldı")}
+  else if(act==="findCover")findCover(open);
+  else if(act==="findMissing")findMissing();
+  else if(act==="backup"){downloads.save({filename:`kitapligim-yedek-${today()}.json`,data:backup()});toast("Yedek indirildi")}
+  else if(act==="apply")apply();
+  else if(act==="discard"){pending=null;render()}
+});
+document.addEventListener("submit",e=>{
+  e.preventDefault();
+  const id=editing||uid(), b=editing?norm(books.get(editing)):blank();
+  for(const[k]of FIELDS){const el=$("#f_"+k);if(el)b[k]=el.value.trim()}
+  if(!b.title){toast("Kitap adını yaz");return}
+  for(const k of["newUrl","usedUrl"])if(b[k]&&!isUrl(b[k])){toast("Linkler http ile başlamalı");return}
+  editing=null;open=id;save(id,b,"Kitap kaydedildi").then(()=>{if(!b.cover)findCover(id,true)});scrollTo(0,0);
+});
+document.addEventListener("input",e=>{if(e.target.id==="q"){q=e.target.value;$("#list").innerHTML=listHtml()}});
+document.addEventListener("change",async e=>{
+  const t=e.target;
+  if(t.id==="backupFile"&&t.files[0]){const f=t.files[0];t.value="";restore(f)}
+  else if(t.id==="rsort"){rsort=t.value;render()}
+  else if(t.id==="coverFile"&&t.files[0]){const f=t.files[0];t.value="";setCover(open,f)}
+  else if(t.id==="fStatus"){fStatus=t.value;render()}
+  else if(t.id==="sort"){sort=t.value;render()}
+  else if(t.id==="status"){const b=norm(books.get(open));b.status=t.value;save(open,b)}
+  else if(t.id==="file"&&t.files[0]){
+    try{pending=planImport(XLSX.read(await t.files[0].arrayBuffer(),{type:"array"}))}
+    catch(err){pending=null;toast("Dosya okunamadı. Uygulamadan indirdiğin Excel'i kullan.")}
+    t.value="";render();
+  }
+});
+
+/* Başlangıç */
+downloads={save:async({filename,data})=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data]));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}};
+(async()=>{
+  try{idb=await openDb();books=await readAll()}
+  catch(e){idb=null;warn("Telefona kayıt yapılamıyor. Gizli sekmede açtıysan normal sekmede aç.")}
+  loaded=true;render();
+  navigator.storage?.persist?.();
+  if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
+})();
+</script>
+</body></html>
