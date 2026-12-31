@@ -171,6 +171,7 @@ function detailView(b){
   ${b.loans.filter(x=>x.returned).reverse().map(x=>`<div class="item meta">${esc(x.to)}: ${trDate(x.date)} – ${trDate(x.returned)}<div class="row">${del("delLoan",x.id,"Kaydı sil")}</div></div>`).join("")}
   <h3>Notlar</h3>
   <label for="npage">Sayfa (isteğe bağlı)</label><input id="npage" inputmode="numeric">
+  <label for="ocrFile">Fotoğraftan yazıya dök (JPG): not sayfasının resmini seç ya da çek</label><input id="ocrFile" type="file" accept="image/*">
   <label for="ntext">Not veya alıntı</label><textarea id="ntext"></textarea><p><button data-act="addNote">Notu kaydet</button></p>
   ${[...b.notes].reverse().map(n=>`<div class="item"><span class="meta">${n.page?"s. "+esc(n.page)+" · ":""}${trDate(n.date)}</span>\n${esc(n.text)}<div class="row">${del("delNote",n.id,"Notu sil")}</div></div>`).join("")}
   <div class="row" style="margin-top:28px"><button data-act="edit">Bilgileri düzenle</button>${del("delBook",open,"Kitabı sil")}</div>`;
@@ -257,6 +258,29 @@ async function restore(file){
     }
     render();toast(`${n} kitap yedekten yüklendi`);
   }catch(e){toast("Bu dosya bir Kitaplığım yedeği değil.")}
+}
+/* Fotoğraftan yazı okuma (Tesseract, telefonda çalışır; ilk kullanımda internet gerekir) */
+let ocrBusy=false;
+const loadScript=src=>new Promise((ok,no)=>{const e=document.createElement("script");e.src=src;e.onload=ok;e.onerror=()=>{e.remove();no(new Error("load"))};document.head.append(e)});
+async function readNote(id,file){
+  if(ocrBusy){toast("Önceki resim hâlâ okunuyor");return}
+  ocrBusy=true;let worker;
+  try{
+    toast("Yazı okuyucu hazırlanıyor…");
+    if(!window.Tesseract)await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js");
+    const img=await createImageBitmap(file), k=Math.min(1,2200/Math.max(img.width,img.height));
+    const c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    worker=await Tesseract.createWorker(["tur","eng"],1,{logger:m=>{if(m.status==="recognizing text")toast(`Yazı okunuyor: %${Math.round(m.progress*100)}`)}});
+    const{data}=await worker.recognize(c);
+    const text=data.text.replace(/-\n(?=\p{Ll})/gu,"").replace(/([^\n])\n(?!\n)/g,"$1 ").trim();
+    const box=$("#ntext");
+    if(open!==id||!box){toast("Kitaptan ayrıldığın için metin eklenmedi. Resmi tekrar seç.");return}
+    if(!text){toast("Resimde yazı okunamadı. Daha net ve düz bir fotoğraf dene.");return}
+    box.value=box.value.trim()?box.value.trim()+"\n\n"+text:text;box.rows=10;
+    toast("Metni kontrol edip \"Notu kaydet\"e dokun");
+  }catch(e){toast("Yazı okunamadı. İlk kullanımda internet gerekir.")}
+  finally{ocrBusy=false;worker?.terminate()}
 }
 function excelView(){
   return`<h1>Excel</h1><p class="sub">Listeyi indir, Excel'de düzenle, geri yükle.</p>
@@ -449,7 +473,8 @@ document.addEventListener("submit",e=>{
 document.addEventListener("input",e=>{if(e.target.id==="q"){q=e.target.value;$("#list").innerHTML=listHtml()}});
 document.addEventListener("change",async e=>{
   const t=e.target;
-  if(t.id==="backupFile"&&t.files[0]){const f=t.files[0];t.value="";restore(f)}
+  if(t.id==="ocrFile"&&t.files[0]){const f=t.files[0];t.value="";readNote(open,f)}
+  else if(t.id==="backupFile"&&t.files[0]){const f=t.files[0];t.value="";restore(f)}
   else if(t.id==="rsort"){rsort=t.value;render()}
   else if(t.id==="coverFile"&&t.files[0]){const f=t.files[0];t.value="";setCover(open,f)}
   else if(t.id==="fStatus"){fStatus=t.value;render()}
