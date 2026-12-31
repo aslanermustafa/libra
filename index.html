@@ -37,7 +37,7 @@ button:disabled{opacity:.5;cursor:default}
 .empty .row{justify-content:center;margin-top:14px}
 .item{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px;overflow-wrap:anywhere;white-space:pre-wrap}
 .item .row{margin-top:6px;white-space:normal}.item button{padding:5px 10px;font-size:14px}
-.rate{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.rate button{padding:10px 0}
+.rate input{flex:1}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));z-index:5}
 nav button{flex:1;border:0;background:none;color:var(--muted)}
 nav button[aria-current="true"]{color:var(--accent);box-shadow:inset 0 3px 0 var(--accent)}
@@ -83,7 +83,15 @@ function blank(){return{title:"",author:"",publisher:"",isbn:"",year:"",category
 /* Eski 5'lik puanlar 10'luğa çevrilir */
 const norm=d=>{const b={...blank(),...JSON.parse(JSON.stringify(d||{}))};if(d&&d.scale!==10)b.rating*=2;return b};
 const activeLoan=b=>b.loans.find(l=>!l.returned);
-const stars=n=>n?`★ ${n}/10`:"";
+const fmt=n=>n?String(n).replace(".",","):"";
+const stars=n=>n?`★ ${fmt(n)}/10`:"";
+/* "8,5" ya da "8.5" kabul eder; boş = puansız (0), geçersiz = null */
+function parseRating(v){
+  const t=String(v??"").trim().replace(",",".");
+  if(t===""||t==="0")return 0;
+  const n=Number(t), x=Math.round(n*10)/10;
+  return n>=1&&n<=10&&Math.abs(n-x)<1e-9?x:null;
+}
 const cover=(b,cls)=>b.cover?`<img class="${cls}" loading="lazy" src="${esc(b.cover)}" alt="${esc(b.title)} kapağı">`:"";
 const hue=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return`hsl(${h} 38% 42%)`};
 
@@ -153,7 +161,8 @@ function detailView(b){
   <div class="row"><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q=${esc(encodeURIComponent([b.title,b.author,b.isbn,"kitap kapağı"].join(" ")))}">Kapak resmini web'de ara</a>${b.cover?del("delCover",open,"Kapağı kaldır"):""}</div>
   <p><button data-act="findCover">Kapağı internetten bul</button></p>
   ${true?`<label for="coverFile">${b.cover?"Kapağı değiştir":"Kapak ekle"}: bulduğun resmi indirip seç ya da kitabın fotoğrafını çek</label><input id="coverFile" type="file" accept="image/*">`:`<p class="meta">Bu görünümde resim yüklenemiyor.</p>`}
-  <label>Puanın (10 üzerinden, kaldırmak için tekrar dokun)</label><div class="rate" role="group" aria-label="Puan">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button data-act="rate" data-key="${n}" aria-pressed="${n===b.rating}" class="${n===b.rating?"primary":""}">${n}</button>`).join("")}</div>
+  <label for="rateInput">Puanın (1 - 10, örneğin 8,5). Kaldırmak için boş bırak.</label>
+  <div class="row rate"><input id="rateInput" inputmode="decimal" value="${fmt(b.rating)}"><button data-act="rate">Puanı kaydet</button></div>
   <label for="status">Okuma durumu</label><select id="status">${STATUS.map(s=>`<option ${s===b.status?"selected":""}>${s}</option>`).join("")}</select>
   <h3>Satış linkleri</h3><div class="row">${link(b.newUrl,"Sıfır","satın al")}${link(b.usedUrl,"2. el","ikinci el")}</div>
   <h3>Ödünç</h3>
@@ -169,7 +178,7 @@ function detailView(b){
 function formView(){
   const b=editing?books.get(editing):blank();
   return`<form id="form"><h2>${editing?"Kitabı düzenle":"Yeni kitap"}</h2>
-  ${FIELDS.map(([k,l])=>`<label for="f_${k}">${l}</label>`+(k==="rating"?`<select id="f_rating"><option value="0">Puansız</option>${[1,2,3,4,5,6,7,8,9,10].map(n=>`<option value="${n}" ${n===b.rating?"selected":""}>${n}</option>`).join("")}</select>`:k==="status"?`<select id="f_${k}">${STATUS.map(s=>`<option ${s===b.status?"selected":""}>${s}</option>`).join("")}</select>`:`<input id="f_${k}" value="${esc(b[k])}" ${k==="title"?"required":""} ${k.endsWith("Url")?'type="url" placeholder="https://"':""}>`)).join("")}
+  ${FIELDS.map(([k,l])=>`<label for="f_${k}">${l}</label>`+(k==="rating"?`<input id="f_rating" inputmode="decimal" placeholder="örneğin 8,5" value="${fmt(b.rating)}">`:k==="status"?`<select id="f_${k}">${STATUS.map(s=>`<option ${s===b.status?"selected":""}>${s}</option>`).join("")}</select>`:`<input id="f_${k}" value="${esc(b[k])}" ${k==="title"?"required":""} ${k.endsWith("Url")?'type="url" placeholder="https://"':""}>`)).join("")}
   <p class="row"><button class="primary" type="submit">Kaydet</button><button type="button" data-act="cancel">Vazgeç</button></p></form>`;
 }
 function loansView(){
@@ -312,8 +321,8 @@ function planImport(wb){
       const old=k==="rating"&&!(l in r)&&"Puan (1-5)"in r;
       if(!(l in r)&&!old)continue;
       let v=cell(r[old?"Puan (1-5)":l]);
-      if(old&&v)v=String(Number(v.replace(",","."))*2);
-      if(k==="rating"){v=v===""?0:Number(v.replace(",","."));if(!Number.isInteger(v)||v<0||v>10){errors.push(`${at}: puan 1-10 arası tam sayı olmalı`);continue}}
+      if(old&&v)v=String(Math.round(Number(v.replace(",","."))*20)/10);
+      if(k==="rating"){v=parseRating(v);if(v===null){errors.push(`${at}: puan 1-10 arası, en fazla tek ondalık olmalı`);continue}}
       if(k==="status"){if(!v)v=STATUS[0];const s=STATUS.find(s=>lower(s)===lower(v));if(!s){errors.push(`${at}: durum "${v}" tanınmadı`);continue}v=s}
       if(k.endsWith("Url")&&v&&!isUrl(v)){errors.push(`${at}: link http ile başlamalı`);continue}
       n[k]=v;
@@ -391,7 +400,11 @@ document.addEventListener("click",async e=>{
   else if(act==="back"){open=null;render()}
   else if(act==="cancel"){editing=null;render()}
   else if(act==="edit"){editing=open;render();scrollTo(0,0)}
-  else if(act==="rate"){b.rating=b.rating===+key?0:+key;save(open,b)}
+  else if(act==="rate"){
+    const n=parseRating($("#rateInput").value);
+    if(n===null){toast("Puan 1 ile 10 arasında, en fazla tek ondalık olmalı");return}
+    b.rating=n;$("#rateInput").value=fmt(n);save(open,b,n?"Puan kaydedildi":"Puan kaldırıldı");
+  }
   else if(act==="lend"){
     const to=$("#lto").value.trim();if(!to){toast("Kime verdiğini yaz");return}
     b.loans.push({id:uid(),to,date:$("#ldate").value||today(),due:$("#ldue").value,returned:""});save(open,b,"Ödünç kaydedildi");
@@ -427,7 +440,8 @@ document.addEventListener("submit",e=>{
   e.preventDefault();
   const id=editing||uid(), b=editing?norm(books.get(editing)):blank();
   for(const[k]of FIELDS){const el=$("#f_"+k);if(el)b[k]=el.value.trim()}
-  b.rating=Number(b.rating)||0;
+  b.rating=parseRating(b.rating);
+  if(b.rating===null){toast("Puan 1 ile 10 arasında, en fazla tek ondalık olmalı");return}
   if(!b.title){toast("Kitap adını yaz");return}
   for(const k of["newUrl","usedUrl"])if(b[k]&&!isUrl(b[k])){toast("Linkler http ile başlamalı");return}
   editing=null;open=id;save(id,b,"Kitap kaydedildi").then(()=>{autoCover(id)});scrollTo(0,0);
