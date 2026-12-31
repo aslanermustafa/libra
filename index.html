@@ -37,7 +37,7 @@ button:disabled{opacity:.5;cursor:default}
 .empty .row{justify-content:center;margin-top:14px}
 .item{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px;overflow-wrap:anywhere;white-space:pre-wrap}
 .item .row{margin-top:6px;white-space:normal}.item button{padding:5px 10px;font-size:14px}
-.rate button{border:0;background:none;font-size:32px;padding:0 3px;color:var(--star)}
+.rate{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.rate button{padding:10px 0}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));z-index:5}
 nav button{flex:1;border:0;background:none;color:var(--muted)}
 nav button[aria-current="true"]{color:var(--accent);box-shadow:inset 0 3px 0 var(--accent)}
@@ -74,15 +74,16 @@ const trDate=s=>s?s.split("-").reverse().join("."):"";
 const isUrl=u=>/^https?:\/\/\S+$/i.test(u||"");
 const lower=s=>String(s||"").toLocaleLowerCase("tr");
 const STATUS=["Okunacak","Okunuyor","Okundu","Yarım bırakıldı"];
-const FIELDS=[["title","Kitap adı"],["author","Yazar"],["publisher","Yayınevi"],["isbn","ISBN"],["year","Basım yılı"],["category","Kategori"],["shelf","Raf / Konum"],["status","Okuma durumu"],["rating","Puan (1-5)"],["newUrl","Sıfır satış linki"],["usedUrl","2. el satış linki"]];
+const FIELDS=[["title","Kitap adı"],["author","Yazar"],["publisher","Yayınevi"],["isbn","ISBN"],["year","Basım yılı"],["category","Kategori"],["shelf","Raf / Konum"],["status","Okuma durumu"],["rating","Puan (1-10)"],["newUrl","Sıfır satış linki"],["usedUrl","2. el satış linki"]];
 
 let books=new Map(), col=null, downloads=null, rsort="rating", loaded=false, saving=true;
 let tab="books", open=null, editing=null, q="", fStatus="", sort="title", armed="", pending=null;
 
-function blank(){return{title:"",author:"",publisher:"",isbn:"",year:"",category:"",shelf:"",status:STATUS[0],rating:0,newUrl:"",usedUrl:"",cover:"",notes:[],loans:[]}}
-const norm=d=>({...blank(),...JSON.parse(JSON.stringify(d||{}))});
+function blank(){return{title:"",author:"",publisher:"",isbn:"",year:"",category:"",shelf:"",status:STATUS[0],rating:0,scale:10,newUrl:"",usedUrl:"",cover:"",notes:[],loans:[]}}
+/* Eski 5'lik puanlar 10'luğa çevrilir */
+const norm=d=>{const b={...blank(),...JSON.parse(JSON.stringify(d||{}))};if(d&&d.scale!==10)b.rating*=2;return b};
 const activeLoan=b=>b.loans.find(l=>!l.returned);
-const stars=n=>n?"★".repeat(n)+"☆".repeat(5-n):"";
+const stars=n=>n?`★ ${n}/10`:"";
 const cover=(b,cls)=>b.cover?`<img class="${cls}" loading="lazy" src="${esc(b.cover)}" alt="${esc(b.title)} kapağı">`:"";
 const hue=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return`hsl(${h} 38% 42%)`};
 
@@ -152,7 +153,7 @@ function detailView(b){
   <div class="row"><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q=${esc(encodeURIComponent([b.title,b.author,b.isbn,"kitap kapağı"].join(" ")))}">Kapak resmini web'de ara</a>${b.cover?del("delCover",open,"Kapağı kaldır"):""}</div>
   <p><button data-act="findCover">Kapağı internetten bul</button></p>
   ${true?`<label for="coverFile">${b.cover?"Kapağı değiştir":"Kapak ekle"}: bulduğun resmi indirip seç ya da kitabın fotoğrafını çek</label><input id="coverFile" type="file" accept="image/*">`:`<p class="meta">Bu görünümde resim yüklenemiyor.</p>`}
-  <div class="rate" aria-label="Puan">${[1,2,3,4,5].map(n=>`<button data-act="rate" data-key="${n}" aria-label="${n} yıldız">${n<=b.rating?"★":"☆"}</button>`).join("")}</div>
+  <label>Puanın (10 üzerinden, kaldırmak için tekrar dokun)</label><div class="rate" role="group" aria-label="Puan">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button data-act="rate" data-key="${n}" aria-pressed="${n===b.rating}" class="${n===b.rating?"primary":""}">${n}</button>`).join("")}</div>
   <label for="status">Okuma durumu</label><select id="status">${STATUS.map(s=>`<option ${s===b.status?"selected":""}>${s}</option>`).join("")}</select>
   <h3>Satış linkleri</h3><div class="row">${link(b.newUrl,"Sıfır","satın al")}${link(b.usedUrl,"2. el","ikinci el")}</div>
   <h3>Ödünç</h3>
@@ -216,6 +217,9 @@ async function lookupCover(b){
   for(const t of tries){const u=await t();if(u&&await imageOk(u))return u}
   return"";
 }
+const tried=new Set();
+/* Kapağı olmayan kitabın sayfası açılınca bir kez arar */
+function autoCover(id){if(!tried.has(id)&&books.get(id)&&!books.get(id).cover&&navigator.onLine){tried.add(id);findCover(id,true)}}
 async function findCover(id,quiet){
   const b0=books.get(id);if(!b0)return false;
   if(!navigator.onLine){if(!quiet)toast("İnternet yok");return false}
@@ -305,9 +309,11 @@ function planImport(wb){
     const b=next.has(id)?next.get(id):blank();
     const n={...b};
     for(const[k,l]of FIELDS){
-      if(!(l in r))continue;
-      let v=cell(r[l]);
-      if(k==="rating"){v=v===""?0:Number(v.replace(",","."));if(!Number.isInteger(v)||v<0||v>5){errors.push(`${at}: puan 1-5 arası tam sayı olmalı`);continue}}
+      const old=k==="rating"&&!(l in r)&&"Puan (1-5)"in r;
+      if(!(l in r)&&!old)continue;
+      let v=cell(r[old?"Puan (1-5)":l]);
+      if(old&&v)v=String(Number(v.replace(",","."))*2);
+      if(k==="rating"){v=v===""?0:Number(v.replace(",","."));if(!Number.isInteger(v)||v<0||v>10){errors.push(`${at}: puan 1-10 arası tam sayı olmalı`);continue}}
       if(k==="status"){if(!v)v=STATUS[0];const s=STATUS.find(s=>lower(s)===lower(v));if(!s){errors.push(`${at}: durum "${v}" tanınmadı`);continue}v=s}
       if(k.endsWith("Url")&&v&&!isUrl(v)){errors.push(`${at}: link http ile başlamalı`);continue}
       n[k]=v;
@@ -377,7 +383,7 @@ async function apply(){
 document.addEventListener("click",async e=>{
   const t=e.target.closest("[data-tab],[data-open],[data-act]");if(!t||!loaded)return;
   if(t.dataset.tab){tab=t.dataset.tab;open=null;editing=null;armed="";render();scrollTo(0,0);return}
-  if(t.dataset.open){open=t.dataset.open;armed="";render();scrollTo(0,0);return}
+  if(t.dataset.open){open=t.dataset.open;armed="";render();scrollTo(0,0);autoCover(open);return}
   const act=t.dataset.act,key=t.dataset.key,b=open?norm(books.get(open)):null;
   if(act.startsWith("del")&&armed!==act+key){armed=act+key;render();return}
   armed="";
@@ -410,7 +416,7 @@ document.addEventListener("click",async e=>{
     try{await downloads.save({filename:`kitap-raporu-${today()}.xlsx`,data:reportXlsx()})}
     catch(err){if(err.code!=="declined")toast("İndirilemedi. Tarayıcıda açıp tekrar dene.")}
   }
-  else if(act==="delCover"){b.cover="";save(open,b,"Kapak kaldırıldı")}
+  else if(act==="delCover"){tried.add(open);b.cover="";save(open,b,"Kapak kaldırıldı")}
   else if(act==="findCover")findCover(open);
   else if(act==="findMissing")findMissing();
   else if(act==="backup"){downloads.save({filename:`kitapligim-yedek-${today()}.json`,data:backup()});toast("Yedek indirildi")}
@@ -423,7 +429,7 @@ document.addEventListener("submit",e=>{
   for(const[k]of FIELDS){const el=$("#f_"+k);if(el)b[k]=el.value.trim()}
   if(!b.title){toast("Kitap adını yaz");return}
   for(const k of["newUrl","usedUrl"])if(b[k]&&!isUrl(b[k])){toast("Linkler http ile başlamalı");return}
-  editing=null;open=id;save(id,b,"Kitap kaydedildi").then(()=>{if(!b.cover)findCover(id,true)});scrollTo(0,0);
+  editing=null;open=id;save(id,b,"Kitap kaydedildi").then(()=>{autoCover(id)});scrollTo(0,0);
 });
 document.addEventListener("input",e=>{if(e.target.id==="q"){q=e.target.value;$("#list").innerHTML=listHtml()}});
 document.addEventListener("change",async e=>{
