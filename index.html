@@ -169,7 +169,7 @@ function detailView(b){
 function formView(){
   const b=editing?books.get(editing):blank();
   return`<form id="form"><h2>${editing?"Kitabı düzenle":"Yeni kitap"}</h2>
-  ${FIELDS.filter(f=>f[0]!=="rating").map(([k,l])=>`<label for="f_${k}">${l}</label>`+(k==="status"?`<select id="f_${k}">${STATUS.map(s=>`<option ${s===b.status?"selected":""}>${s}</option>`).join("")}</select>`:`<input id="f_${k}" value="${esc(b[k])}" ${k==="title"?"required":""} ${k.endsWith("Url")?'type="url" placeholder="https://"':""}>`)).join("")}
+  ${FIELDS.map(([k,l])=>`<label for="f_${k}">${l}</label>`+(k==="rating"?`<select id="f_rating"><option value="0">Puansız</option>${[1,2,3,4,5,6,7,8,9,10].map(n=>`<option value="${n}" ${n===b.rating?"selected":""}>${n}</option>`).join("")}</select>`:k==="status"?`<select id="f_${k}">${STATUS.map(s=>`<option ${s===b.status?"selected":""}>${s}</option>`).join("")}</select>`:`<input id="f_${k}" value="${esc(b[k])}" ${k==="title"?"required":""} ${k.endsWith("Url")?'type="url" placeholder="https://"':""}>`)).join("")}
   <p class="row"><button class="primary" type="submit">Kaydet</button><button type="button" data-act="cancel">Vazgeç</button></p></form>`;
 }
 function loansView(){
@@ -427,6 +427,7 @@ document.addEventListener("submit",e=>{
   e.preventDefault();
   const id=editing||uid(), b=editing?norm(books.get(editing)):blank();
   for(const[k]of FIELDS){const el=$("#f_"+k);if(el)b[k]=el.value.trim()}
+  b.rating=Number(b.rating)||0;
   if(!b.title){toast("Kitap adını yaz");return}
   for(const k of["newUrl","usedUrl"])if(b[k]&&!isUrl(b[k])){toast("Linkler http ile başlamalı");return}
   editing=null;open=id;save(id,b,"Kitap kaydedildi").then(()=>{autoCover(id)});scrollTo(0,0);
