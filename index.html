@@ -171,7 +171,7 @@ function detailView(b){
   ${b.loans.filter(x=>x.returned).reverse().map(x=>`<div class="item meta">${esc(x.to)}: ${trDate(x.date)} – ${trDate(x.returned)}<div class="row">${del("delLoan",x.id,"Kaydı sil")}</div></div>`).join("")}
   <h3>Notlar</h3>
   <label for="npage">Sayfa (isteğe bağlı)</label><input id="npage" inputmode="numeric">
-  <label for="ocrFile">Fotoğraftan yazıya dök (JPG): not sayfasının resmini seç ya da çek</label><input id="ocrFile" type="file" accept="image/*">
+  <label for="ocrFile">Fotoğraftan yazıya dök: not sayfasının resmini seç ya da çek (resim Google Gemini'ye gönderilir)</label><input id="ocrFile" type="file" accept="image/*">
   <label for="ntext">Not veya alıntı</label><textarea id="ntext"></textarea><p><button data-act="addNote">Notu kaydet</button></p>
   ${[...b.notes].reverse().map(n=>`<div class="item"><span class="meta">${n.page?"s. "+esc(n.page)+" · ":""}${trDate(n.date)}</span>\n${esc(n.text)}<div class="row">${del("delNote",n.id,"Notu sil")}</div></div>`).join("")}
   <div class="row" style="margin-top:28px"><button data-act="edit">Bilgileri düzenle</button>${del("delBook",open,"Kitabı sil")}</div>`;
@@ -259,28 +259,37 @@ async function restore(file){
     render();toast(`${n} kitap yedekten yüklendi`);
   }catch(e){toast("Bu dosya bir Kitaplığım yedeği değil.")}
 }
-/* Fotoğraftan yazı okuma (Tesseract, telefonda çalışır; ilk kullanımda internet gerekir) */
+/* Fotoğraftan yazı okuma: Google Gemini. Anahtar yalnızca bu telefonda durur, yedeğe girmez. */
+const AI_MODEL="gemini-3.8-flash", KEY="geminiKey";
+const getKey=()=>{try{return localStorage.getItem(KEY)||""}catch(e){return""}};
 let ocrBusy=false;
-const loadScript=src=>new Promise((ok,no)=>{const e=document.createElement("script");e.src=src;e.onload=ok;e.onerror=()=>{e.remove();no(new Error("load"))};document.head.append(e)});
 async function readNote(id,file){
   if(ocrBusy){toast("Önceki resim hâlâ okunuyor");return}
-  ocrBusy=true;let worker;
+  const key=getKey();
+  if(!key){toast("Önce Excel / Yedek sekmesinden Gemini anahtarını kaydet");return}
+  ocrBusy=true;const tick=setInterval(()=>toast("Resim okunuyor…"),3000);toast("Resim okunuyor…");
+  let msg="";
   try{
-    toast("Yazı okuyucu hazırlanıyor…");
-    if(!window.Tesseract)await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js");
-    const img=await createImageBitmap(file), k=Math.min(1,2200/Math.max(img.width,img.height));
+    const img=await createImageBitmap(file), k=Math.min(1,1600/Math.max(img.width,img.height));
     const c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
     c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-    worker=await Tesseract.createWorker(["tur","eng"],1,{logger:m=>{if(m.status==="recognizing text")toast(`Yazı okunuyor: %${Math.round(m.progress*100)}`)}});
-    const{data}=await worker.recognize(c);
-    const text=data.text.replace(/-\n(?=\p{Ll})/gu,"").replace(/([^\n])\n(?!\n)/g,"$1 ").trim();
-    const box=$("#ntext");
-    if(open!==id||!box){toast("Kitaptan ayrıldığın için metin eklenmedi. Resmi tekrar seç.");return}
-    if(!text){toast("Resimde yazı okunamadı. Daha net ve düz bir fotoğraf dene.");return}
-    box.value=box.value.trim()?box.value.trim()+"\n\n"+text:text;box.rows=10;
-    toast("Metni kontrol edip \"Notu kaydet\"e dokun");
-  }catch(e){toast("Yazı okunamadı. İlk kullanımda internet gerekir.")}
-  finally{ocrBusy=false;worker?.terminate()}
+    const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent`,{method:"POST",
+      headers:{"Content-Type":"application/json","x-goog-api-key":key},signal:AbortSignal.timeout(60000),
+      body:JSON.stringify({contents:[{parts:[
+        {inline_data:{mime_type:"image/jpeg",data:c.toDataURL("image/jpeg",.9).split(",")[1]}},
+        {text:"Bu fotoğraftaki el yazısı veya basılı notu olduğu gibi yazıya dök. Dil çoğunlukla Türkçe. Satırları koru. Yorum, başlık veya açıklama ekleme, metni tamamlama. Okuyamadığın kelimenin yerine [?] yaz. Arka plandaki sayfanın diğer basılı yazılarını alma, not varsa yalnızca notu yaz. Hiç yazı yoksa boş yanıt ver."}]}]})});
+    const j=await res.json().catch(()=>({}));
+    if(!res.ok){msg=res.status===429?"Ücretsiz kullanım sınırı doldu. Biraz sonra tekrar dene.":res.status===400||res.status===401||res.status===403?"Anahtar kabul edilmedi ya da istek reddedildi: "+(j.error?.message||res.status):"Okuma servisi hata verdi ("+res.status+"): "+(j.error?.message||"");}
+    else{
+      const text=(j.candidates?.[0]?.content?.parts||[]).filter(x=>!x.thought).map(x=>x.text||"").join("").trim();
+      const box=$("#ntext");
+      if(open!==id||!box)msg="Kitaptan ayrıldığın için metin eklenmedi. Resmi tekrar seç.";
+      else if(!text)msg="Resimde yazı okunamadı.";
+      else{box.value=box.value.trim()?box.value.trim()+"\n\n"+text:text;box.rows=10;msg="Metni kontrol edip \"Notu kaydet\"e dokun"}
+    }
+  }catch(e){msg="Resim okunamadı. İnternet bağlantını kontrol et."}
+  finally{ocrBusy=false;clearInterval(tick)}
+  toast(msg);
 }
 function excelView(){
   return`<h1>Excel</h1><p class="sub">Listeyi indir, Excel'de düzenle, geri yükle.</p>
@@ -290,6 +299,9 @@ function excelView(){
   <h3>Tam yedek</h3><p class="meta">Kapaklar dahil her şey. Ayda bir indirip Drive gibi bir yerde sakla.</p>
   <p><button data-act="backup" style="width:100%">Yedek indir</button></p>
   <label for="backupFile">Yedekten geri yükle</label><input id="backupFile" type="file" accept=".json,application/json">
+  <h3>Fotoğraftan not okuma</h3><p class="meta">${getKey()?"Gemini anahtarı bu telefonda kayıtlı.":"Google AI Studio'dan aldığın API anahtarını yapıştır."} Okutulan resimler Google'a gönderilir; ücretsiz kullanımda Google bunları ürünlerini geliştirmek için kullanabilir.</p>
+  <label for="apiKey">Gemini API anahtarı</label><input id="apiKey" type="password" autocomplete="off">
+  <div class="row" style="margin-top:8px"><button data-act="saveKey">Anahtarı kaydet</button>${getKey()?`<button class="danger" data-act="clearKey">Anahtarı sil</button>`:""}</div>
   <h3>Excel kuralları</h3>
   <div class="item">ID sütununu değiştirme. Uygulama kaydı bununla bulur.
 ID boş olan satır yeni kayıt olur. ISBN aynıysa mevcut kitap güncellenir.
@@ -454,6 +466,11 @@ document.addEventListener("click",async e=>{
     catch(err){if(err.code!=="declined")toast("İndirilemedi. Tarayıcıda açıp tekrar dene.")}
   }
   else if(act==="delCover"){tried.add(open);b.cover="";save(open,b,"Kapak kaldırıldı")}
+  else if(act==="saveKey"||act==="clearKey"){
+    const v=act==="saveKey"?$("#apiKey").value.trim():"";
+    if(act==="saveKey"&&!v){toast("Önce anahtarı yapıştır");return}
+    try{v?localStorage.setItem(KEY,v):localStorage.removeItem(KEY);$("#apiKey").value="";render();toast(v?"Anahtar kaydedildi":"Anahtar silindi")}catch(e){toast("Anahtar kaydedilemedi")}
+  }
   else if(act==="findCover")findCover(open);
   else if(act==="findMissing")findMissing();
   else if(act==="backup"){downloads.save({filename:`kitapligim-yedek-${today()}.json`,data:backup()});toast("Yedek indirildi")}
